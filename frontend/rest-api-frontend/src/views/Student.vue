@@ -11,6 +11,8 @@ const students = ref([]);
 const loading = ref(true);
 const newStudent = ref({ name: '', email: '' });
 const editStudent = ref({ id: null, name: '', email: '' });
+const saveError = ref('');
+const updateError = ref('');
 
 const totalStudents = computed(() => students.value.length);
 const uniqueDomains = computed(() => {
@@ -23,16 +25,14 @@ const isFormValid = computed(() => {
   const email = newStudent.value.email?.trim();
   const hasName = Boolean(newStudent.value.name?.trim());
   const hasEmail = Boolean(email);
-  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || '');
-  return hasName && hasEmail && validEmail;
+  return hasName && hasEmail;
 });
 const isEditFormValid = computed(() => {
   const email = editStudent.value.email?.trim();
   const hasId = editStudent.value.id !== null && editStudent.value.id !== undefined;
   const hasName = Boolean(editStudent.value.name?.trim());
   const hasEmail = Boolean(email);
-  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || '');
-  return hasId && hasName && hasEmail && validEmail;
+  return hasId && hasName && hasEmail;
 });
 
 const loadStudents = async () => {
@@ -48,17 +48,25 @@ const loadStudents = async () => {
 };
 
 const saveStudent = async () => {
+  saveError.value = '';
+
   if (!isFormValid.value) {
+    saveError.value = 'Lutfen ad ve e-posta alanlarini doldurun.';
     return;
   }
 
-  await createStudent({
-    name: newStudent.value.name.trim(),
-    email: newStudent.value.email.trim()
-  });
+  try {
+    await createStudent({
+      name: newStudent.value.name.trim(),
+      email: newStudent.value.email.trim()
+    });
 
-  newStudent.value = { name: '', email: '' };
-  loadStudents();
+    newStudent.value = { name: '', email: '' };
+    await loadStudents();
+  } catch (err) {
+    console.error('Kaydetme hatasi:', err);
+    saveError.value = 'Kayit islemi basarisiz oldu. Sunucu baglantisini kontrol edin.';
+  }
 };
 
 const removeStudent = async (id) => {
@@ -67,6 +75,7 @@ const removeStudent = async (id) => {
 };
 
 const startEdit = (student) => {
+  updateError.value = '';
   editStudent.value = {
     id: student.id,
     name: student.name || '',
@@ -75,21 +84,30 @@ const startEdit = (student) => {
 };
 
 const clearEdit = () => {
+  updateError.value = '';
   editStudent.value = { id: null, name: '', email: '' };
 };
 
 const applyUpdate = async () => {
+  updateError.value = '';
+
   if (!isEditFormValid.value) {
+    updateError.value = 'Guncelleme icin once kalem ikonundan bir ogrenci secin ve alanlari doldurun.';
     return;
   }
 
-  await updateStudent(editStudent.value.id, {
-    name: editStudent.value.name.trim(),
-    email: editStudent.value.email.trim()
-  });
+  try {
+    await updateStudent(editStudent.value.id, {
+      name: editStudent.value.name.trim(),
+      email: editStudent.value.email.trim()
+    });
 
-  clearEdit();
-  loadStudents();
+    clearEdit();
+    await loadStudents();
+  } catch (err) {
+    console.error('Guncelleme hatasi:', err);
+    updateError.value = 'Guncelleme basarisiz oldu. Sunucu baglantisini kontrol edin.';
+  }
 };
 
 onMounted(loadStudents);
@@ -147,10 +165,10 @@ onMounted(loadStudents);
               label="Kaydet"
               icon="pi pi-check"
               @click="saveStudent"
-              :disabled="!isFormValid"
               class="save-btn"
             />
           </div>
+          <p v-if="saveError" class="form-error">{{ saveError }}</p>
         </template>
       </Card>
 
@@ -180,7 +198,6 @@ onMounted(loadStudents);
                 label="Guncelle"
                 icon="pi pi-pencil"
                 @click="applyUpdate"
-                :disabled="!isEditFormValid"
                 class="save-btn"
               />
               <Button
@@ -195,6 +212,7 @@ onMounted(loadStudents);
           <p class="edit-hint">
             Duzenlemek icin tablodan kalem ikonuna tikla.
           </p>
+          <p v-if="updateError" class="form-error">{{ updateError }}</p>
         </template>
       </Card>
 
@@ -406,6 +424,13 @@ onMounted(loadStudents);
   margin: 0.7rem 0 0;
   color: var(--ink-secondary);
   font-size: 0.86rem;
+}
+
+.form-error {
+  margin: 0.55rem 0 0;
+  color: #c0344a;
+  font-size: 0.86rem;
+  font-weight: 600;
 }
 
 .modern-input {
