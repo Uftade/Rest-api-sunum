@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, onMounted } from 'vue';
-import { getAllStudents, createStudent, updateStudent, deleteStudent } from '@/services/api/StudentService';
+import { getAllStudents, createStudent, updateStudent, patchStudent as patchStudentRequest, deleteStudent } from '@/services/api/StudentService';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import Button from 'primevue/button';
@@ -11,8 +11,10 @@ const students = ref([]);
 const loading = ref(true);
 const newStudent = ref({ name: '', email: '' });
 const editStudent = ref({ id: null, name: '', email: '' });
+const patchStudentForm = ref({ id: null, name: '', email: '' });
 const saveError = ref('');
 const updateError = ref('');
+const patchError = ref('');
 
 const totalStudents = computed(() => students.value.length);
 const uniqueDomains = computed(() => {
@@ -33,6 +35,12 @@ const isEditFormValid = computed(() => {
   const hasName = Boolean(editStudent.value.name?.trim());
   const hasEmail = Boolean(email);
   return hasId && hasName && hasEmail;
+});
+const isPatchFormValid = computed(() => {
+  const hasId = patchStudentForm.value.id !== null && patchStudentForm.value.id !== undefined;
+  const hasName = Boolean(patchStudentForm.value.name?.trim());
+  const hasEmail = Boolean(patchStudentForm.value.email?.trim());
+  return hasId && (hasName || hasEmail);
 });
 
 const loadStudents = async () => {
@@ -76,16 +84,27 @@ const removeStudent = async (id) => {
 
 const startEdit = (student) => {
   updateError.value = '';
+  patchError.value = '';
   editStudent.value = {
     id: student.id,
     name: student.name || '',
     email: student.email || ''
+  };
+  patchStudentForm.value = {
+    id: student.id,
+    name: '',
+    email: ''
   };
 };
 
 const clearEdit = () => {
   updateError.value = '';
   editStudent.value = { id: null, name: '', email: '' };
+};
+
+const clearPatch = () => {
+  patchError.value = '';
+  patchStudentForm.value = { id: null, name: '', email: '' };
 };
 
 const applyUpdate = async () => {
@@ -107,6 +126,35 @@ const applyUpdate = async () => {
   } catch (err) {
     console.error('Guncelleme hatasi:', err);
     updateError.value = 'Guncelleme basarisiz oldu. Sunucu baglantisini kontrol edin.';
+  }
+};
+
+const applyPatchUpdate = async () => {
+  patchError.value = '';
+
+  if (!isPatchFormValid.value) {
+    patchError.value = 'PATCH icin once bir ogrenci secin ve en az bir alan girin.';
+    return;
+  }
+
+  const payload = {};
+
+  if (patchStudentForm.value.name?.trim()) {
+    payload.name = patchStudentForm.value.name.trim();
+  }
+
+  if (patchStudentForm.value.email?.trim()) {
+    payload.email = patchStudentForm.value.email.trim();
+  }
+
+  try {
+    await patchStudentRequest(patchStudentForm.value.id, payload);
+
+    clearPatch();
+    await loadStudents();
+  } catch (err) {
+    console.error('Patch hatasi:', err);
+    patchError.value = 'PATCH islemi basarisiz oldu. Sunucu baglantisini kontrol edin.';
   }
 };
 
@@ -213,6 +261,50 @@ onMounted(loadStudents);
             Duzenlemek icin tablodan kalem ikonuna tikla.
           </p>
           <p v-if="updateError" class="form-error">{{ updateError }}</p>
+        </template>
+      </Card>
+
+      <Card class="form-card reveal-up delay-3">
+        <template #title>
+          <div class="card-title-row">
+            <span>Ogrenci Bilgisi Kismi Guncelle</span>
+            <small>PATCH /students/{id}</small>
+          </div>
+        </template>
+        <template #content>
+          <div class="form-grid">
+            <InputText
+              v-model="patchStudentForm.name"
+              placeholder="Sadece ad guncellemek istersen burayi doldur"
+              class="modern-input"
+              :disabled="patchStudentForm.id === null"
+            />
+            <InputText
+              v-model="patchStudentForm.email"
+              placeholder="Sadece e-posta guncellemek istersen burayi doldur"
+              class="modern-input"
+              :disabled="patchStudentForm.id === null"
+            />
+            <div class="edit-actions">
+              <Button
+                label="PATCH Uygula"
+                icon="pi pi-file-edit"
+                @click="applyPatchUpdate"
+                class="save-btn"
+              />
+              <Button
+                label="Temizle"
+                icon="pi pi-times"
+                text
+                @click="clearPatch"
+                :disabled="patchStudentForm.id === null"
+              />
+            </div>
+          </div>
+          <p class="edit-hint">
+            PATCH icin yine tablodan kalem ikonuyla ogrenci sec. Secili ID: {{ patchStudentForm.id ?? '-' }}
+          </p>
+          <p v-if="patchError" class="form-error">{{ patchError }}</p>
         </template>
       </Card>
 

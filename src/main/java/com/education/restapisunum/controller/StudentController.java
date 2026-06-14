@@ -2,13 +2,16 @@ package com.education.restapisunum.controller;
 
 import com.education.restapisunum.entity.Student;
 import com.education.restapisunum.repository.StudentRepository;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/students") // Versiyonlama (v1) prensibine uygun [cite: 56, 57]
-@CrossOrigin(origins = "*") // Vue.js frontend'imizin erişebilmesi için
+@RequestMapping("/api/v1/students")
+@CrossOrigin(origins = "*")
 public class StudentController {
 
     private final StudentRepository repository;
@@ -17,27 +20,25 @@ public class StudentController {
         this.repository = repository;
     }
 
-    // 1. GET - Tüm öğrencileri getir (Kaynak listeleme) [cite: 31]
     @GetMapping
     public List<Student> getAllStudents() {
         return repository.findAll();
     }
 
-    // 2. POST - Yeni öğrenci oluştur (JSON Veri Yapısı kullanılır) [cite: 31, 51]
     @PostMapping
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public Student createStudent(@RequestBody Student student) {
         return repository.save(student);
     }
 
-    // 3. DELETE - ID'ye göre sil (URI üzerinden kimlik belirleme) [cite: 27, 31]
     @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteStudent(@PathVariable Long id) {
         repository.deleteById(id);
     }
 
-    // 4. PUT - Güncelleme işlemi [cite: 31]
     @PutMapping("/{id}")
-    public Student updateStudent(@PathVariable Long id, @RequestBody Student updatedStudent) {
+    public Student updateStudent(@PathVariable Long id, @Valid @RequestBody Student updatedStudent) {
         return repository.findById(id)
                 .map(student -> {
                     student.setName(updatedStudent.getName());
@@ -48,5 +49,22 @@ public class StudentController {
                     updatedStudent.setId(id);
                     return repository.save(updatedStudent);
                 });
+    }
+
+    @PatchMapping("/{id}")
+    public Student patchStudent(@PathVariable Long id, @RequestBody Student partialStudent) {
+        return repository.findById(id)
+                .map(student -> {
+                    if (partialStudent.getName() != null) {
+                        student.setName(partialStudent.getName());
+                    }
+
+                    if (partialStudent.getEmail() != null) {
+                        student.setEmail(partialStudent.getEmail());
+                    }
+
+                    return repository.save(student);
+                })
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found"));
     }
 }
